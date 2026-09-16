@@ -17,6 +17,16 @@ PODVM_BYOM_E2E_CONTAINER_NAME ?= $(REGISTRY)/podvm-byom-e2e-image-$(DISTRO_ARCH)
 VERIFY_PROVENANCE ?= no
 MKOSI_VERSION ?= v26
 
+# Embedded container image build variables
+# EMBEDDED_IMAGE: OCI image reference to pre-cache inside the podvm
+EMBEDDED_IMAGE ?= docker.io/library/nginx:latest
+# EMBEDDED_PROFILE: mkosi profile combined with the embedded profile
+EMBEDDED_PROFILE ?= production
+# GC_REPO/GC_REF: guest-components repository and commit SHA carrying the
+# image-rs embedded image cache (enable_embedded_image_cache)
+GC_REPO ?= https://github.com/bpradipt/guest-components.git
+GC_REF ?= 7d1692268b6ef67e2edde6299e8f5f8ed1be39a0
+
 _SHA := $(shell git rev-parse --short HEAD)
 _SHA_DIRTY := $(shell [ -n "$$(git status --porcelain 2>/dev/null)" ] && printf -- '-dirty')
 IMAGE_VERSION ?= $(_SHA)$(_SHA_DIRTY)
@@ -171,6 +181,31 @@ else
 		.
 	qemu-img convert -f raw -O qcow2 build/system.raw build/podvm-ubuntu-$(DISTRO_ARCH).qcow2
 endif
+
+PHONY: image-embedded
+image-embedded: podvm-binaries insecure-builder
+ifeq ($(ARCH),s390x)
+	$(error image-embedded is not supported on s390x)
+endif
+	@echo "Building embedded image (EMBEDDED_IMAGE=$(EMBEDDED_IMAGE), PROFILE=$(EMBEDDED_PROFILE))..."
+	rm -rf ./build
+	mkdir -p build
+	docker buildx build \
+		-f Dockerfile.mkosi.embedded \
+		-t $(PODVM_IMAGE) \
+		--build-arg PROFILE=$(EMBEDDED_PROFILE) \
+		--build-arg IMAGE_VERSION \
+		--build-arg MKOSI_VERSION \
+		--build-arg EMBEDDED_IMAGE=$(EMBEDDED_IMAGE) \
+		--build-arg GC_REPO=$(GC_REPO) \
+		--build-arg GC_REF=$(GC_REF) \
+		--progress=plain \
+		-o type=local,dest=./build \
+		--builder insecure-builder \
+		--allow security.insecure \
+		--allow network.host \
+		.
+	qemu-img convert -f raw -O qcow2 build/system.raw build/podvm-ubuntu-$(DISTRO_ARCH)-embedded.qcow2
 
 PHONY: image-container
 image-container:

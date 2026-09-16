@@ -1,0 +1,51 @@
+#!/bin/bash
+# kata-image-cache-setup
+#
+# Prepares the CDH layer store from pre-embedded OCI image layer directories.
+#
+# The layer directories live in the read-only, dm-verity protected squashfs
+# rootfs at /usr/lib/kata-cache/layers/.  This script:
+#   1. Bind-mounts each cached layer directory (read-only) from the squashfs
+#      into the writable tmpfs CDH layer store.
+#   2. Installs meta_store.json into the CDH work directory LAST, so CDH only
+#      sees cache entries whose layers are in place.  If any step fails, no
+#      meta store is installed and CDH falls back to a registry pull.
+#
+# No erofs mount is required — squashfs compression at build time makes erofs
+# redundant, and removing it simplifies both the build and this boot script.
+
+set -euo pipefail
+shopt -s nullglob
+
+CACHE_DIR=/usr/lib/kata-cache
+
+# CDH work directory paths (must match image-rs DEFAULT_WORK_DIR)
+IMAGE_DIR=/run/kata-containers/image
+LAYERS_DIR="${IMAGE_DIR}/layers"
+META_STORE="${IMAGE_DIR}/meta_store.json"
+
+# --- Step 1: bind-mount each cached layer from squashfs ---
+mkdir -p "${LAYERS_DIR}"
+
+for layer_dir in "${CACHE_DIR}/layers"/*/; do
+    layer_n=$(basename "${layer_dir}")
+    # image-rs requires numeric layer directory names in its layer store.
+    if [[ ! "${layer_n}" =~ ^[0-9]+$ ]]; then
+        echo "kata-image-cache: unexpected layer directory '${layer_n}'" >&2
+        exit 1
+    fi
+    target="${LAYERS_DIR}/${layer_n}"
+    mkdir -p "${target}"
+    mount --bind --make-private "${layer_dir%/}" "${target}"
+    mount -o remount,ro,bind "${target}"
+    echo "kata-image-cache: bound layer ${layer_n}"
+done
+
+# --- Step 2: install meta_store.json LAST ---
+# The kata-agent removes /run/kata-containers on CreateSandbox, before CDH
+# loads the meta store on its first pull.  Bind-mounting the file onto itself
+# makes it a mount point, which survives that unlink.
+cp "${CACHE_DIR}/meta_store.json" "${META_STORE}"
+mount --bind --make-private "${META_STORE}" "${META_STORE}"
+
+echo "kata-image-cache: ready ($(ls "${LAYERS_DIR}" | wc -l) layers bound)"
