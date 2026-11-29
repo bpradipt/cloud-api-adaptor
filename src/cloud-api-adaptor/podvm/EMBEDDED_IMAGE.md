@@ -13,7 +13,7 @@ daemon can serve the image via its `reference_db` without any registry access.
 ```
 Build time (Docker multi-stage → qcow2)
 ────────────────────────────────────────────────────────────────────────────
-Stage 1  cdh-builder     Clone bpradipt/guest-components@image-cache-0.20.0
+Stage 1  cdh-builder     Clone bpradipt/guest-components@image-rs-embedded-cache-v0.23.1
                          Build CDH daemon  (with reference_db patch) → /cdh-daemon
                          Build cdh-oneshot (ONE_SHOT=true)           → /cdh-oneshot
                          NOTE: ONE_SHOT=true renames cdh-oneshot → confidential-data-hub
@@ -146,7 +146,7 @@ build/podvm-ubuntu-amd64-embedded.qcow2  (1.8 GB compressed qcow2)
 |---|---|---|
 | `EMBEDDED_IMAGE` | `docker.io/library/nginx:latest` | OCI image to pre-cache |
 | `GC_REPO` | `https://github.com/bpradipt/guest-components.git` | guest-components fork |
-| `GC_BRANCH` | `image-cache-0.20.0` | branch with reference_db patch |
+| `GC_BRANCH` | `image-rs-embedded-cache-v0.23.1` | branch with reference_db patch |
 
 ---
 
@@ -275,7 +275,7 @@ while pre-cached layers are exposed read-only via individual bind mounts.
 
 | # | Symptom | Root cause | Fix |
 |---|---|---|---|
-| 1 | `fatal: Remote branch local-0.20.0 not found` | Branch is `image-cache-0.20.0` | Use correct branch name |
+| 1 | `fatal: Remote branch local-0.20.0 not found` | Branch is `image-rs-embedded-cache-v0.23.1` | Use correct branch name |
 | 2 | Binary path not found in COPY | Cargo workspace root is `/guest-components/target/`, not inside the sub-crate | Save to `/cdh-daemon` and `/cdh-oneshot` at container root |
 | 3 | CDH daemon binary overwritten | `ONE_SHOT=true` renames `cdh-oneshot → confidential-data-hub` in `target/` | Save daemon before running `ONE_SHOT=true` |
 | 4 | `error: unexpected argument '--config'` | cdh-oneshot CLI changed; `--config <toml>` removed | Use `--image-url <URL> --bundle-path <PATH>` |

@@ -23,7 +23,7 @@ MKOSI_VERSION ?= v26
 EMBEDDED_IMAGE ?= docker.io/library/nginx:latest
 # GC_REPO/GC_BRANCH: guest-components fork with reference_db patch for CDH
 GC_REPO ?= https://github.com/bpradipt/guest-components.git
-GC_BRANCH ?= image-cache-0.20.0
+GC_BRANCH ?= image-rs-embedded-cache-v0.23.1
 
 _SHA := $(shell git rev-parse --short HEAD)
 _SHA_DIRTY := $(shell [ -n "$$(git status --porcelain 2>/dev/null)" ] && printf -- '-dirty')

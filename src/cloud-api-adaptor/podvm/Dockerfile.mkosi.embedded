@@ -28,7 +28,7 @@
 FROM ubuntu@sha256:0d39fcc8335d6d74d5502f6df2d30119ff4790ebbb60b364818d5112d9e3e932 AS cdh-builder
 
 ARG GC_REPO=https://github.com/bpradipt/guest-components.git
-ARG GC_BRANCH=image-cache-0.20.0
+ARG GC_BRANCH=image-rs-embedded-cache-v0.23.1
 
 ARG DEBIAN_FRONTEND=noninteractive
 
